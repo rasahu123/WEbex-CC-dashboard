@@ -1,0 +1,16 @@
+# Secrets — never commit these
+credentials.py
+tokens.json
+
+# Generated data — contains real call records
+csr_data.json
+files (2)/csr_data.json
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Editor
+.vscode/
+*.DS_Store

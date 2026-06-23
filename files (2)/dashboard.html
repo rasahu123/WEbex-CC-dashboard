@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Webex CC · CSR Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg:       #070b12;
+    --bg2:      #0d1421;
+    --bg3:      #111926;
+    --border:   #1e2d42;
+    --accent:   #00d4ff;
+    --red:      #ff4560;
+    --amber:    #ffb800;
+    --green:    #00e396;
+    --purple:   #7c5cff;
+    --text:     #e2eaf5;
+    --muted:    #5a7090;
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-head: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    min-height: 100vh;
+  }
+
+  /* ── SCANLINE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,212,255,0.012) 2px,
+      rgba(0,212,255,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.2rem 2rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+    position: sticky; top: 0; z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .logo-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; box-shadow: 0 0 12px var(--accent); }
+    50%      { opacity: 0.5; box-shadow: 0 0 4px var(--accent); }
+  }
+
+  .logo h1 {
+    font-family: var(--font-head);
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--text);
+  }
+
+  .logo span { color: var(--accent); }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  #last-updated {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .load-btn, .refresh-btn {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 0.4rem 0.9rem;
+    border-radius: 4px;
+    cursor: pointer;
+    letter-spacing: 0.08em;
+    transition: all 0.15s;
+  }
+
+  .load-btn:hover, .refresh-btn:hover {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    padding: 1.5rem 2rem;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+
+  /* ── METRIC CARDS ── */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .metric-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .metric-card.total::before   { background: var(--accent); }
+  .metric-card.abandoned::before { background: var(--red); }
+  .metric-card.short::before   { background: var(--amber); }
+  .metric-card.normal::before  { background: var(--green); }
+
+  .metric-label {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .metric-value {
+    font-family: var(--font-head);
+    font-size: 2.4rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .metric-card.total   .metric-value { color: var(--accent); }
+  .metric-card.abandoned .metric-value { color: var(--red); }
+  .metric-card.short   .metric-value { color: var(--amber); }
+  .metric-card.normal  .metric-value { color: var(--green); }
+
+  .metric-sub {
+    margin-top: 0.4rem;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* ── CHARTS ROW ── */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .chart-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.25rem;
+  }
+
+  .card-title {
+    font-family: var(--font-head);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .card-title::before {
+    content: '';
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* ── BOTTOM ROW ── */
+  .bottom-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  /* ── TABLES ── */
+  .table-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .table-header {
+    padding: 1rem 1.25rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .table-scroll {
+    overflow-y: auto;
+    max-height: 320px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  thead th {
+    background: var(--bg3);
+    padding: 0.6rem 1rem;
+    text-align: left;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    position: sticky; top: 0;
+    font-weight: 500;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid rgba(30,45,66,0.6);
+    transition: background 0.1s;
+  }
+
+  tbody tr:hover { background: rgba(0,212,255,0.04); }
+
+  td {
+    padding: 0.55rem 1rem;
+    vertical-align: middle;
+    color: var(--text);
+  }
+
+  /* ── BADGES ── */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+  }
+
+  .badge-red    { background: rgba(255,69,96,0.15);  color: var(--red);    border: 1px solid rgba(255,69,96,0.3); }
+  .badge-amber  { background: rgba(255,184,0,0.12);  color: var(--amber);  border: 1px solid rgba(255,184,0,0.3); }
+  .badge-green  { background: rgba(0,227,150,0.1);   color: var(--green);  border: 1px solid rgba(0,227,150,0.25);}
+  .badge-purple { background: rgba(124,92,255,0.15); color: var(--purple); border: 1px solid rgba(124,92,255,0.3);}
+  .badge-blue   { background: rgba(0,212,255,0.1);   color: var(--accent); border: 1px solid rgba(0,212,255,0.25);}
+
+  /* ── FULL-WIDTH TABLE ── */
+  .full-table {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+
+  .tab-row {
+    display: flex;
+    gap: 0;
+    padding: 0 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 0.8rem 1.2rem;
+    cursor: pointer;
+    letter-spacing: 0.08em;
+    transition: all 0.15s;
+    margin-bottom: -1px;
+  }
+
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── SEARCH ── */
+  .search-row {
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-input {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 0.4rem 0.75rem;
+    width: 280px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .search-input:focus { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--muted); }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: var(--muted);
+  }
+
+  .empty-state h3 {
+    font-family: var(--font-head);
+    font-size: 1rem;
+    margin-bottom: 0.5rem;
+    color: var(--text);
+  }
+
+  .empty-state p { font-size: 12px; line-height: 1.6; }
+
+  code {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.1em 0.4em;
+    font-family: var(--font-mono);
+    color: var(--accent);
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 1100px) {
+    .metrics-grid { grid-template-columns: repeat(2,1fr); }
+    .charts-row   { grid-template-columns: 1fr; }
+    .bottom-row   { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    <h1>WEBEX CC <span>/</span> CSR DASHBOARD</h1>
+  </div>
+  <div class="header-right">
+    <span id="last-updated">No data loaded</span>
+    <button class="load-btn" onclick="document.getElementById('file-input').click()">
+      ⬆ Load csr_data.json
+    </button>
+    <input type="file" id="file-input" accept=".json" style="display:none" onchange="loadFile(event)">
+    <button class="refresh-btn" onclick="tryAutoLoad()">↺ Reload</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- METRIC CARDS -->
+  <div class="metrics-grid">
+    <div class="metric-card total">
+      <div class="metric-label">Total Calls</div>
+      <div class="metric-value" id="m-total">—</div>
+      <div class="metric-sub" id="m-period">Load data to begin</div>
+    </div>
+    <div class="metric-card abandoned">
+      <div class="metric-label">Abandoned Calls</div>
+      <div class="metric-value" id="m-abandoned">—</div>
+      <div class="metric-sub" id="m-abandon-rate">—% abandon rate</div>
+    </div>
+    <div class="metric-card short">
+      <div class="metric-label">Short Calls</div>
+      <div class="metric-value" id="m-short">—</div>
+      <div class="metric-sub" id="m-short-rate">—% of total · &lt;threshold sec</div>
+    </div>
+    <div class="metric-card normal">
+      <div class="metric-label">Normal Calls</div>
+      <div class="metric-value" id="m-normal">—</div>
+      <div class="metric-sub">Completed · above threshold</div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="card-title">Call volume over time</div>
+      <div style="position:relative;height:220px">
+        <canvas id="chart-hourly" role="img" aria-label="Hourly call volume chart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="card-title">Termination reasons</div>
+      <div style="position:relative;height:220px">
+        <canvas id="chart-reasons" role="img" aria-label="Termination reason breakdown"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM ROW: Queue breakdown + Abandon vs Short trend -->
+  <div class="bottom-row">
+    <div class="chart-card">
+      <div class="card-title">Top queues — abandoned &amp; short calls</div>
+      <div style="position:relative;height:220px">
+        <canvas id="chart-queues" role="img" aria-label="Queue breakdown of problematic calls"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="card-title">Abandoned vs short — hourly</div>
+      <div style="position:relative;height:220px">
+        <canvas id="chart-compare" role="img" aria-label="Abandoned vs short calls over time"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- DETAIL TABLES -->
+  <div class="full-table">
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="switchTab('abandoned')">
+        🔴 Abandoned Calls <span id="tab-count-abandoned"></span>
+      </button>
+      <button class="tab-btn" onclick="switchTab('short')">
+        🟡 Short Calls <span id="tab-count-short"></span>
+      </button>
+      <button class="tab-btn" onclick="switchTab('all')">
+        All CSRs <span id="tab-count-all"></span>
+      </button>
+    </div>
+    <div class="search-row">
+      <input type="text" class="search-input" id="search-input"
+             placeholder="Search by ID, queue, reason..." oninput="filterTable()">
+    </div>
+    <div id="tab-abandoned" class="tab-panel active">
+      <div class="table-scroll"><table id="tbl-abandoned"><thead><tr>
+        <th>Call ID</th><th>Created At</th><th>Entry Point</th><th>Last Queue</th>
+        <th>Duration</th><th>Term. Reason</th><th>Channel</th>
+      </tr></thead><tbody id="tbody-abandoned"></tbody></table></div>
+    </div>
+    <div id="tab-short" class="tab-panel">
+      <div class="table-scroll"><table id="tbl-short"><thead><tr>
+        <th>Call ID</th><th>Created At</th><th>Entry Point</th><th>Last Queue</th>
+        <th>Duration</th><th>Term. Reason</th><th>Channel</th>
+      </tr></thead><tbody id="tbody-short"></tbody></table></div>
+    </div>
+    <div id="tab-all" class="tab-panel">
+      <div class="table-scroll"><table id="tbl-all"><thead><tr>
+        <th>Call ID</th><th>Created At</th><th>Entry Point</th><th>Last Queue</th>
+        <th>Duration</th><th>Abandoned</th><th>Term. Reason</th><th>Channel</th>
+      </tr></thead><tbody id="tbody-all"></tbody></table></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ── STATE ──────────────────────────────────────────────
+let DATA = null;
+let activeTab = 'abandoned';
+let charts = {};
+
+// ── FILE LOAD ──────────────────────────────────────────
+function loadFile(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      DATA = JSON.parse(e.target.result);
+      renderAll();
+    } catch(err) {
+      alert('Invalid JSON: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+async function tryAutoLoad() {
+  try {
+    const resp = await fetch('csr_data.json?' + Date.now());
+    if (resp.ok) {
+      DATA = await resp.json();
+      renderAll();
+    }
+  } catch(e) {
+    // file not served — user must upload manually
+  }
+}
+
+// ── RENDER ALL ─────────────────────────────────────────
+function renderAll() {
+  if (!DATA) return;
+  const s = DATA.summary;
+
+  // Metrics
+  document.getElementById('m-total').textContent     = s.total.toLocaleString();
+  document.getElementById('m-abandoned').textContent = s.abandoned.toLocaleString();
+  document.getElementById('m-short').textContent     = s.short_calls.toLocaleString();
+  document.getElementById('m-normal').textContent    = s.normal.toLocaleString();
+  document.getElementById('m-abandon-rate').textContent = `${s.abandon_rate}% abandon rate`;
+  document.getElementById('m-short-rate').textContent   = `${s.short_rate}% of total · <${s.threshold_sec}s`;
+  document.getElementById('m-period').textContent       = `Fetched ${new Date(s.fetched_at).toLocaleString()}`;
+  document.getElementById('last-updated').textContent   = `Updated: ${new Date(s.fetched_at).toLocaleTimeString()}`;
+
+  // Tab counts
+  document.getElementById('tab-count-abandoned').textContent = `(${s.abandoned})`;
+  document.getElementById('tab-count-short').textContent     = `(${s.short_calls})`;
+  document.getElementById('tab-count-all').textContent       = `(${s.total})`;
+
+  buildCharts();
+  buildTables();
+}
+
+// ── CHARTS ────────────────────────────────────────────
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function buildCharts() {
+  buildHourlyChart();
+  buildReasonsChart();
+  buildQueuesChart();
+  buildCompareChart();
+}
+
+function buildHourlyChart() {
+  destroyChart('hourly');
+  const hourly = DATA.hourly_distribution || {};
+  const labels = Object.keys(hourly).map(h => h.slice(11,16));
+  const values = Object.values(hourly);
+  charts['hourly'] = new Chart(document.getElementById('chart-hourly'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Calls',
+        data: values,
+        backgroundColor: 'rgba(0,212,255,0.3)',
+        borderColor: '#00d4ff',
+        borderWidth: 1,
+        borderRadius: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#5a7090', font: { family: 'JetBrains Mono', size: 10 }, maxRotation: 45 },
+             grid: { color: 'rgba(30,45,66,0.5)' } },
+        y: { ticks: { color: '#5a7090', font: { family: 'JetBrains Mono', size: 10 } },
+             grid: { color: 'rgba(30,45,66,0.5)' } }
+      }
+    }
+  });
+}
+
+function buildReasonsChart() {
+  destroyChart('reasons');
+  const reasons = DATA.termination_reasons || {};
+  const sorted  = Object.entries(reasons).sort((a,b) => b[1]-a[1]).slice(0,8);
+  const colors  = ['#ff4560','#ffb800','#00d4ff','#7c5cff','#00e396','#ff6b6b','#ffd166','#06d6a0'];
+  charts['reasons'] = new Chart(document.getElementById('chart-reasons'), {
+    type: 'doughnut',
+    data: {
+      labels: sorted.map(x => x[0]),
+      datasets: [{
+        data: sorted.map(x => x[1]),
+        backgroundColor: colors.map(c => c + '55'),
+        borderColor: colors,
+        borderWidth: 1.5,
+        hoverOffset: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'right',
+          labels: { color: '#5a7090', font: { family: 'JetBrains Mono', size: 10 }, boxWidth: 10, padding: 10 }
+        }
+      }
+    }
+  });
+}
+
+function buildQueuesChart() {
+  destroyChart('queues');
+  const qb = DATA.queue_breakdown || {};
+  const sorted = Object.entries(qb).sort((a,b) => b[1]-a[1]).slice(0,10);
+  charts['queues'] = new Chart(document.getElementById('chart-queues'), {
+    type: 'bar',
+    data: {
+      labels: sorted.map(x => x[0].length > 20 ? x[0].slice(0,20)+'…' : x[0]),
+      datasets: [{
+        label: 'Abandoned/Short',
+        data: sorted.map(x => x[1]),
+        backgroundColor: 'rgba(255,69,96,0.3)',
+        borderColor: '#ff4560',
+        borderWidth: 1,
+        borderRadius: 2,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#5a7090', font: { family: 'JetBrains Mono', size: 10 } },
+             grid: { color: 'rgba(30,45,66,0.5)' } },
+        y: { ticks: { color: '#e2eaf5', font: { family: 'JetBrains Mono', size: 10 } },
+             grid: { display: false } }
+      }
+    }
+  });
+}
+
+function buildCompareChart() {
+  destroyChart('compare');
+  const hourly = DATA.hourly_distribution || {};
+  const hours = Object.keys(hourly);
+
+  // Build per-hour counts from raw records
+  const abandonByHour = {}, shortByHour = {};
+  hours.forEach(h => { abandonByHour[h] = 0; shortByHour[h] = 0; });
+
+  const threshold = (DATA.summary || {}).threshold_sec || 30;
+
+  (DATA.abandoned_calls || []).forEach(t => {
+    if (t.createdAt) {
+      const dt = new Date(t.createdAt);
+      const key = dt.toISOString().slice(0,13).replace('T',' ') + ':00';
+      if (abandonByHour[key] !== undefined) abandonByHour[key]++;
+    }
+  });
+
+  (DATA.short_calls || []).forEach(t => {
+    if (t.createdAt) {
+      const dt = new Date(t.createdAt);
+      const key = dt.toISOString().slice(0,13).replace('T',' ') + ':00';
+      if (shortByHour[key] !== undefined) shortByHour[key]++;
+    }
+  });
+
+  charts['compare'] = new Chart(document.getElementById('chart-compare'), {
+    type: 'line',
+    data: {
+      labels: hours.map(h => h.slice(11,16)),
+      datasets: [
+        {
+          label: 'Abandoned',
+          data: hours.map(h => abandonByHour[h] || 0),
+          borderColor: '#ff4560',
+          backgroundColor: 'rgba(255,69,96,0.1)',
+          borderWidth: 1.5,
+          fill: true,
+          tension: 0.3,
+          pointRadius: 2,
+        },
+        {
+          label: 'Short Calls',
+          data: hours.map(h => shortByHour[h] || 0),
+          borderColor: '#ffb800',
+          backgroundColor: 'rgba(255,184,0,0.08)',
+          borderWidth: 1.5,
+          fill: true,
+          tension: 0.3,
+          pointRadius: 2,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          labels: { color: '#5a7090', font: { family: 'JetBrains Mono', size: 10 }, boxWidth: 10 }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#5a7090', font: { family: 'JetBrains Mono', size: 10 }, maxRotation: 45 },
+             grid: { color: 'rgba(30,45,66,0.5)' } },
+        y: { ticks: { color: '#5a7090', font: { family: 'JetBrains Mono', size: 10 } },
+             grid: { color: 'rgba(30,45,66,0.5)' } }
+      }
+    }
+  });
+}
+
+// ── TABLES ────────────────────────────────────────────
+function formatTs(ts) {
+  if (!ts) return '—';
+  return new Date(ts).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function formatDur(ms) {
+  if (ms == null || ms === 0) return '—';
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s}s`;
+  return `${Math.floor(s/60)}m ${s%60}s`;
+}
+
+function reasonBadge(reason) {
+  if (!reason) return '<span class="badge badge-blue">—</span>';
+  const r = reason.toLowerCase();
+  if (r.includes('abandon'))            return `<span class="badge badge-red">${reason}</span>`;
+  if (r.includes('error') || r.includes('fail')) return `<span class="badge badge-red">${reason}</span>`;
+  if (r.includes('transfer'))           return `<span class="badge badge-purple">${reason}</span>`;
+  if (r.includes('normal') || r.includes('agent')) return `<span class="badge badge-green">${reason}</span>`;
+  return `<span class="badge badge-blue">${reason}</span>`;
+}
+
+function buildTables() {
+  buildAbandonedTable(DATA.abandoned_calls || []);
+  buildShortTable(DATA.short_calls || []);
+  buildAllTable((DATA.all_tasks || []).slice(0, 200));
+}
+
+function rowFromTask(t, showAbandoned = false) {
+  const ep    = (t.entryPoint || {}).name || '—';
+  const queue = (t.lastQueue  || {}).name || '—';
+  const dur   = formatDur(t.callDuration);
+  const ts    = formatTs(t.createdAt);
+  const id    = (t.id || '—').slice(0, 16) + '…';
+  const ch    = t.channelType || '—';
+  const reason = reasonBadge(t.terminationReason);
+
+  if (showAbandoned) {
+    const ab = t.isAbandoned
+      ? '<span class="badge badge-red">YES</span>'
+      : '<span class="badge badge-green">NO</span>';
+    return `<tr>
+      <td style="font-size:10px;color:#5a7090">${id}</td>
+      <td>${ts}</td><td>${ep}</td><td>${queue}</td>
+      <td>${dur}</td><td>${ab}</td><td>${reason}</td>
+      <td><span class="badge badge-blue">${ch}</span></td>
+    </tr>`;
+  }
+
+  return `<tr>
+    <td style="font-size:10px;color:#5a7090">${id}</td>
+    <td>${ts}</td><td>${ep}</td><td>${queue}</td>
+    <td>${dur}</td><td>${reason}</td>
+    <td><span class="badge badge-blue">${ch}</span></td>
+  </tr>`;
+}
+
+function buildAbandonedTable(tasks) {
+  const tbody = document.getElementById('tbody-abandoned');
+  if (!tasks.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#5a7090;padding:2rem">No abandoned calls in this period</td></tr>';
+    return;
+  }
+  tbody.innerHTML = tasks.map(t => rowFromTask(t)).join('');
+}
+
+function buildShortTable(tasks) {
+  const tbody = document.getElementById('tbody-short');
+  if (!tasks.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#5a7090;padding:2rem">No short calls in this period</td></tr>';
+    return;
+  }
+  tbody.innerHTML = tasks.map(t => rowFromTask(t)).join('');
+}
+
+function buildAllTable(tasks) {
+  const tbody = document.getElementById('tbody-all');
+  if (!tasks.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#5a7090;padding:2rem">No data</td></tr>';
+    return;
+  }
+  tbody.innerHTML = tasks.map(t => rowFromTask(t, true)).join('');
+}
+
+// ── TABS ──────────────────────────────────────────────
+function switchTab(name) {
+  activeTab = name;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('search-input').value = '';
+}
+
+// ── SEARCH ────────────────────────────────────────────
+function filterTable() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const tbody = document.getElementById('tbody-' + activeTab);
+  if (!tbody) return;
+  tbody.querySelectorAll('tr').forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+// ── INIT ──────────────────────────────────────────────
+window.onload = () => {
+  tryAutoLoad();
+
+  if (!DATA) {
+    // Show empty state instructions
+    document.getElementById('m-period').innerHTML =
+      'Run <code>python fetcher.py</code> then load the JSON file above';
+  }
+};
+</script>
+</body>
+</html>
